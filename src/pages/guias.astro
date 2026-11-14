@@ -30,6 +30,11 @@ const GUIDES = [
       <p class="lead">Un video corto para cada rol, grabado con el sistema real. Dentro de MyNeg, en el menú → Ayuda, cada persona tiene además su paso a paso y su guía en PDF.</p>
     </section>
     <section class="wrap">
+      <a class="ecf-banner" href={`${base}/certificacion-ecf/`}>
+        <span class="eyebrow">Facturación electrónica</span>
+        <strong>Certificar tu negocio ante la DGII, paso a paso</strong>
+        <span>Los 15 pasos del portal: qué se hace en la DGII y qué en MyNeg, con la guía en PDF →</span>
+      </a>
       <ul class="grid">
         {GUIDES.map((g) => (
           <li id={g.key} class="card">
@@ -55,6 +60,27 @@ const GUIDES = [
   }
   .head {
     margin-bottom: 40px;
+  }
+  .ecf-banner {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 22px;
+    padding: 22px 24px;
+    border-radius: var(--radius);
+    text-decoration: none;
+    background: linear-gradient(135deg, rgba(41, 151, 255, 0.16), rgba(62, 230, 210, 0.08));
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    transition: transform 0.2s;
+  }
+  .ecf-banner:hover {
+    transform: translateY(-2px);
+  }
+  .ecf-banner strong {
+    font-family: var(--display);
+    font-size: 24px;
+  }
+  .ecf-banner span:last-child {
+    color: var(--text-2);
   }
   .grid {
     list-style: none;

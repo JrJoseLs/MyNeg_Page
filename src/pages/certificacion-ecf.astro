@@ -1,0 +1,674 @@
+---
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import Icon from '../components/Icon.astro';
+import { waLink } from '../config';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const PDF = `${base}/guias/MyNeg-Guia-certificacion-e-CF.pdf`;
+
+type Where = 'DGII' | 'MyNeg';
+interface Step {
+  n: string;
+  title: string;
+  lead: string;
+  parts: { where: Where; items: string[] }[];
+  tip?: string;
+  /** No hay que hacer nada: la DGII revisa o MyNeg responde solo */
+  wait?: boolean;
+}
+interface Phase {
+  key: string;
+  name: string;
+  text: string;
+  steps: Step[];
+}
+
+/** Los 15 pasos del portal de certificación de la DGII, agrupados como se viven */
+const PHASES: Phase[] = [
+  {
+    key: 'registro',
+    name: 'Registro',
+    text: 'Se le dice a la DGII que el negocio va a facturar con MyNeg.',
+    steps: [
+      {
+        n: '1',
+        title: 'Postulación',
+        lead: 'Se genera un archivo en el portal, MyNeg lo firma con el certificado del negocio y se sube.',
+        parts: [
+          { where: 'DGII', items: ['Oficina Virtual del negocio → Facturación electrónica → **Portal de certificación** → **Crear postulación**.', 'Tipo de software: **EXTERNO**. Nombre: **MyNeg**. Versión: **1.0**.', 'Pega en las tres URL la dirección que te da MyNeg y toca **Generar archivo**.'] },
+          { where: 'MyNeg', items: ['**Ajustes → Comprobantes fiscales → Firmar un archivo de la DGII** y elige el XML. Sale el **_firmado.xml**.'] },
+          { where: 'DGII', items: ['Sube el **_firmado.xml** y toca **Enviar archivo**.'] },
+        ],
+        tip: 'No elijas «PROPIO»: el negocio no desarrolló el sistema. Muchos negocios pueden certificarse con MyNeg, cada uno por su lado.',
+      },
+    ],
+  },
+  {
+    key: 'datos',
+    name: 'Pruebas de datos',
+    text: 'La DGII da dos Excel con casos de prueba. MyNeg los arma, los firma y los envía.',
+    steps: [
+      {
+        n: '2',
+        title: 'Pruebas de datos e-CF',
+        lead: '21 comprobantes y 4 resúmenes de consumo, enviados de una vez.',
+        parts: [
+          { where: 'DGII', items: ['Toca **Descargar comprobantes** una sola vez: cada descarga cambia los datos.'] },
+          { where: 'MyNeg', items: ['Sube el Excel en **Set de pruebas**, enciende **Usar el RNC de mi negocio** y **Enviarlos a la DGII**, y toca **Armar, firmar y enviar**.', 'Baja el ZIP con los XML firmados en ese momento.'] },
+          { where: 'DGII', items: ['Deben quedar **21/21** y **4/4**. Sube a mano las 4 facturas de consumo de la carpeta **SUBIR-EN-EL-PORTAL**.'] },
+        ],
+      },
+      {
+        n: '3',
+        title: 'Pruebas de aprobaciones comerciales',
+        lead: 'El negocio, como comprador, aprueba o rechaza facturas que le emitieron.',
+        parts: [
+          { where: 'DGII', items: ['Toca **Descargar aprobaciones comerciales** una sola vez.'] },
+          { where: 'MyNeg', items: ['Súbelo en el mismo **Set de pruebas** y toca **Armar, firmar y enviar**.'] },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'simulacion',
+    name: 'Simulación',
+    text: 'Comprobantes como los de un día normal, y su factura impresa con el QR.',
+    steps: [
+      {
+        n: '4',
+        title: 'Pruebas de simulación',
+        lead: 'Con un solo botón, MyNeg emite todos los tipos que pide el portal, con números nuevos y la fecha de hoy.',
+        parts: [
+          { where: 'MyNeg', items: ['Toca **Revisar sin enviar** para comprobar que todo está bien (no gasta números).', 'Toca **Hacer la simulación**. MyNeg guarda todo lo que la DGII acepta.'] },
+          { where: 'DGII', items: ['Sube las 4 facturas de consumo de **SUBIR-EN-EL-PORTAL** y revisa los contadores.'] },
+        ],
+        tip: 'Un solo rechazo reinicia la simulación. Mientras el negocio esté en ambiente Certificación, no factures en la caja.',
+      },
+      {
+        n: '5',
+        title: 'Representación impresa',
+        lead: 'Un PDF por tipo (11) con la factura impresa y su QR, de los comprobantes que la DGII aceptó en el paso 4.',
+        parts: [
+          { where: 'MyNeg', items: ['Abre **la representación impresa** desde la tarjeta de la simulación.', 'MyNeg revisa cada QR en la consulta de la DGII: imprime solo los que salen con **✓**.', '**Imprimir o guardar en PDF** → Guardar como PDF, tamaño Carta.'] },
+          { where: 'DGII', items: ['Sube cada PDF en su casilla y toca **Enviar archivos**.'] },
+        ],
+        tip: 'Nunca uses PDF de «Revisar sin enviar»: esos comprobantes no llegaron a la DGII y el QR no aparece.',
+      },
+      {
+        n: '6',
+        title: 'Validación de la representación impresa',
+        lead: 'La DGII revisa los PDF a mano. Puede tardar varios días laborables.',
+        wait: true,
+        parts: [{ where: 'DGII', items: ['Revisa los **mensajes del portal** (el sobre junto al RNC): ahí avisa si aprueba o si pide corregir.'] }],
+      },
+    ],
+  },
+  {
+    key: 'conexion',
+    name: 'Conexión con la DGII',
+    text: 'La DGII se conecta a MyNeg para enviarle comprobantes al negocio. El servidor tiene que estar encendido.',
+    steps: [
+      {
+        n: '7',
+        title: 'URL de servicios de prueba',
+        lead: 'Se confirman las direcciones de Autenticación, Recepción y Aprobación comercial.',
+        parts: [
+          { where: 'MyNeg', items: ['Copia la **dirección para el portal** en Ajustes → Comprobantes fiscales.'] },
+          { where: 'DGII', items: ['Pégala en las tres casillas, **sin https://**, y toca **Confirmar URLs**.'] },
+        ],
+      },
+      {
+        n: '8 y 9',
+        title: 'Recepción de e-CF',
+        lead: 'La DGII le envía facturas de prueba al negocio; MyNeg las recibe y responde el acuse de recibo solo.',
+        parts: [{ where: 'DGII', items: ['Toca **Enviar prueba de comprobantes** y espera el resultado en los logs de la etapa.'] }],
+        tip: 'Si sale «HTTP Forbidden» y el servidor no registró ninguna visita, el bloqueo es de la DGII y suele ser temporal: reintenta unas horas después.',
+      },
+      {
+        n: '10 y 11',
+        title: 'Recepción de aprobaciones comerciales',
+        lead: 'La DGII le envía aprobaciones de facturas que el negocio emitió; MyNeg las recibe y marca cada factura.',
+        parts: [{ where: 'DGII', items: ['Revisa que la URL de Aprobación comercial sea la de MyNeg y toca **Enviar prueba de aprobaciones comerciales**.'] }],
+      },
+    ],
+  },
+  {
+    key: 'autorizacion',
+    name: 'Autorización',
+    text: 'Las direcciones definitivas, la declaración jurada y el visto bueno de la DGII.',
+    steps: [
+      {
+        n: '12',
+        title: 'URL de servicios de producción',
+        lead: 'Quedan en el directorio público de la DGII: son las que usarán tus proveedores para enviarte sus facturas.',
+        parts: [{ where: 'DGII', items: ['La misma dirección de MyNeg en las tres casillas. Revísala bien: cambiarla después es un trámite.'] }],
+      },
+      {
+        n: '13',
+        title: 'Declaración jurada',
+        lead: 'El representante declara que la certificación se hizo de forma íntegra. Se firma igual que la postulación.',
+        parts: [
+          { where: 'DGII', items: ['Toca **Generar archivo**.'] },
+          { where: 'MyNeg', items: ['**Firmar un archivo de la DGII** y elige ese XML.'] },
+          { where: 'DGII', items: ['Sube el **_firmado.xml**.'] },
+        ],
+        tip: 'El representante registrado en el RNC debe tener su Oficina Virtual personal activa: si no, que la solicite en dgii.gov.do con su cédula y entre una vez.',
+      },
+      {
+        n: '14 y 15',
+        title: 'Verificación y final',
+        lead: 'La DGII revisa el estatus del negocio y lo autoriza como facturador electrónico.',
+        wait: true,
+        parts: [{ where: 'DGII', items: ['Al llegar a **Paso 15 · Finalizado**, el negocio ya es emisor electrónico.'] }],
+      },
+    ],
+  },
+];
+
+const BEFORE = [
+  { icon: 'Building2', title: 'RNC, razón social y dirección', text: 'Al día en la DGII y en MyNeg.' },
+  { icon: 'KeyRound', title: 'Clave de la Oficina Virtual', text: 'La del negocio, y la personal del representante.' },
+  { icon: 'FileBadge', title: 'Certificado digital', text: 'El archivo .p12 con su contraseña, de una entidad autorizada.' },
+  { icon: 'Server', title: 'MyNeg encendido', text: 'La DGII se conecta al sistema en varios pasos.' },
+] as const;
+
+const AFTER = [
+  'Pide las **secuencias e-NCF** en la Oficina Virtual del negocio (E32, E31, E34 y las que uses).',
+  'Regístralas en MyNeg: **Ajustes → Secuencias electrónicas**.',
+  'Cambia el ambiente a **Producción** y toca **Probar con la DGII**.',
+  'Haz una **venta de prueba pequeña**: debe salir aceptada y su QR abrir la consulta de la DGII.',
+];
+
+const ERRORS = [
+  ['1209 · Este número de secuencia ya ha sido utilizado', 'Ese número ya se usó, aunque haya sido rechazado. En la simulación, MyNeg reintenta solo con otro.'],
+  ['No se encuentra en una fase válida', 'El portal no está en ese paso. No reenvíes: revisa en qué paso estás.'],
+  ['La consulta timbre no responde a la validez (paso 5)', 'Los PDF son de comprobantes que la DGII no recibió. Imprime solo los que salen con ✓.'],
+  ['HTTP Forbidden (paso 8)', 'La DGII no llegó al servidor. Suele ser temporal: reintenta unas horas después.'],
+  ['El representante debe activar su Oficina Virtual (paso 13)', 'Esa persona solicita su clave con su cédula, entra una vez, y se genera el archivo de nuevo.'],
+  ['Firma del certificado inválida', 'El certificado debe ser del dueño o del representante autorizado para ese RNC.'],
+];
+
+const rich = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+let count = 0;
+---
+
+<Base
+  title="Certificación e-CF con MyNeg — Paso a paso ante la DGII"
+  description="Cómo certificar tu negocio como emisor de comprobantes fiscales electrónicos (e-CF) ante la DGII con MyNeg: los 15 pasos del portal, qué se hace en la DGII y qué en MyNeg, y los errores más comunes."
+>
+  <Nav />
+  <main id="contenido" class="cert">
+    <section class="wrap head">
+      <span class="eyebrow">Certificación e-CF · DGII</span>
+      <h1 class="h2">Tu negocio, emisor electrónico.<br /><span class="grad">Paso a paso.</span></h1>
+      <p class="lead">
+        La DGII autoriza a cada negocio en 15 pasos dentro de su portal de certificación. MyNeg arma, firma, envía y recibe
+        todo lo que el portal pide: tú solo sigues esta guía. Cada paso dice qué se hace <b>en la DGII</b> y qué <b>en MyNeg</b>.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href={PDF} download><Icon name="Download" /> Bajar la guía en PDF</a>
+        <a class="btn btn-ghost" href={waLink('Hola, quiero que me acompañen a certificar mi negocio en e-CF con MyNeg.')} target="_blank" rel="noopener">
+          <Icon name="MessageCircle" /> Quiero que me acompañen
+        </a>
+      </div>
+      <ul class="facts">
+        <li><strong>15</strong><span>pasos en el portal</span></li>
+        <li><strong>5</strong><span>etapas</span></li>
+        <li><strong>1</strong><span>botón para la simulación</span></li>
+        <li><strong>0</strong><span>intermediarios: firma con tu certificado</span></li>
+      </ul>
+    </section>
+
+    <section class="wrap block">
+      <h2 class="h3">Antes de empezar</h2>
+      <ul class="before">
+        {BEFORE.map((b) => (
+          <li>
+            <span class="ico"><Icon name={b.icon} size={20} /></span>
+            <div>
+              <b>{b.title}</b>
+              <p>{b.text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <nav class="wrap phases" aria-label="Etapas">
+      {PHASES.map((p, i) => (
+        <a href={`#${p.key}`}>
+          <span>{i + 1}</span> {p.name}
+        </a>
+      ))}
+    </nav>
+
+    {PHASES.map((p, i) => (
+      <section class="wrap phase" id={p.key}>
+        <header>
+          <span class="tag">Etapa {i + 1}</span>
+          <h2 class="h3">{p.name}</h2>
+          <p>{p.text}</p>
+        </header>
+        <ol class="steps">
+          {p.steps.map((s) => {
+            count++;
+            return (
+              <li>
+                <details open={count === 1}>
+                  <summary>
+                    <span class={`num ${s.wait ? 'wait' : ''}`}>{s.n}</span>
+                    <span class="sum">
+                      <b>{s.title}</b>
+                      <small>{s.lead}</small>
+                    </span>
+                    <span class="chev"><Icon name="ChevronDown" size={18} /></span>
+                  </summary>
+                  <div class="body">
+                    {s.wait && <p class="waitnote"><Icon name="Hourglass" size={16} /> En este paso no hay que hacer nada: solo esperar.</p>}
+                    <ol class="parts">
+                      {s.parts.map((part) => (
+                        <li class={part.where === 'DGII' ? 'dgii' : 'myneg'}>
+                          <span class="where">{part.where === 'DGII' ? 'En la DGII' : 'En MyNeg'}</span>
+                          <ul>
+                            {part.items.map((x) => <li set:html={rich(x)} />)}
+                          </ul>
+                        </li>
+                      ))}
+                    </ol>
+                    {s.tip && <p class="tip"><Icon name="Lightbulb" size={16} /> <span set:html={rich(s.tip)} /></p>}
+                  </div>
+                </details>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    ))}
+
+    <section class="wrap block">
+      <div class="after">
+        <div>
+          <span class="eyebrow">Paso 15 · Finalizado</span>
+          <h2 class="h3">Para empezar a facturar</h2>
+          <p>La certificación autoriza al negocio. Antes de la primera venta real:</p>
+        </div>
+        <ol>
+          {AFTER.map((x) => <li set:html={rich(x)} />)}
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap block">
+      <h2 class="h3">Si la DGII rechaza algo</h2>
+      <div class="errors">
+        {ERRORS.map(([msg, fix]) => (
+          <details>
+            <summary><Icon name="CircleAlert" size={18} /> <span>{msg}</span></summary>
+            <p>{fix}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="wrap cta">
+      <h2 class="h3">¿Prefieres hacerlo acompañado?</h2>
+      <p>Te guiamos por WhatsApp en cada paso, con tu negocio y tu certificado.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href={waLink('Hola, quiero que me acompañen a certificar mi negocio en e-CF con MyNeg.')} target="_blank" rel="noopener">
+          <Icon name="MessageCircle" /> Escríbenos por WhatsApp
+        </a>
+        <a class="btn btn-ghost" href={PDF} download><Icon name="Download" /> Guía en PDF</a>
+      </div>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .cert {
+    padding: 140px 0 90px;
+  }
+  .h3 {
+    font-size: clamp(26px, 3.4vw, 38px);
+  }
+  .head .actions,
+  .cta .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+  }
+  .facts {
+    list-style: none;
+    padding: 0;
+    margin: 40px 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .facts li {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 16px 18px;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .facts strong {
+    display: block;
+    font-family: var(--display);
+    font-size: 34px;
+    line-height: 1;
+  }
+  .facts span {
+    color: var(--text-2);
+    font-size: 14px;
+  }
+  .block {
+    margin-top: 70px;
+  }
+  .before {
+    list-style: none;
+    padding: 0;
+    margin: 20px 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .before li {
+    display: flex;
+    gap: 12px;
+    background: var(--card);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .before b {
+    display: block;
+    font-size: 15.5px;
+  }
+  .before p {
+    margin: 4px 0 0;
+    color: var(--text-2);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .ico {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: rgba(41, 151, 255, 0.14);
+    color: var(--blue);
+  }
+  .phases {
+    position: sticky;
+    top: 78px;
+    z-index: 5;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    margin-top: 70px;
+    padding-top: 10px;
+    padding-bottom: 14px;
+    scrollbar-width: none;
+    background: linear-gradient(var(--bg) 75%, transparent);
+  }
+  .phases a {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 99px;
+    background: rgba(10, 14, 24, 0.85);
+    backdrop-filter: blur(12px);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    text-decoration: none;
+    font-size: 14px;
+    color: var(--text-2);
+  }
+  .phases a:hover {
+    color: var(--text);
+  }
+  .phases span {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--card-2);
+    font-size: 12px;
+    color: var(--text);
+  }
+  .phase {
+    margin-top: 48px;
+    scroll-margin-top: 140px;
+  }
+  .phase header p {
+    margin: 8px 0 0;
+    color: var(--text-2);
+    max-width: 62ch;
+  }
+  .tag {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--teal);
+  }
+  .phase .h3 {
+    margin-top: 6px;
+  }
+  .steps {
+    list-style: none;
+    padding: 0;
+    margin: 20px 0 0;
+    display: grid;
+    gap: 10px;
+  }
+  details {
+    background: var(--card);
+    border-radius: 18px;
+    box-shadow: inset 0 0 0 1px var(--line);
+    transition: background 0.2s;
+  }
+  details[open] {
+    background: var(--card-2);
+  }
+  summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .num {
+    flex: none;
+    display: grid;
+    place-items: center;
+    min-width: 38px;
+    height: 38px;
+    padding: 0 8px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #3aa3ff, var(--blue-deep));
+    font-weight: 700;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .num.wait {
+    background: var(--card-2);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  .sum {
+    flex: 1;
+    min-width: 0;
+  }
+  .sum b {
+    display: block;
+    font-size: 17px;
+  }
+  .sum small {
+    display: block;
+    color: var(--text-2);
+    font-size: 14.5px;
+    line-height: 1.45;
+    margin-top: 2px;
+  }
+  .chev {
+    flex: none;
+    color: var(--text-3);
+    transition: transform 0.2s;
+  }
+  details[open] .chev {
+    transform: rotate(180deg);
+  }
+  .body {
+    padding: 0 18px 18px 70px;
+  }
+  .waitnote {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    color: var(--mango);
+    font-size: 14.5px;
+  }
+  .parts {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .parts > li {
+    border-left: 3px solid var(--blue);
+    padding: 2px 0 2px 14px;
+  }
+  .parts > li.dgii {
+    border-color: var(--green);
+  }
+  .where {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 2px 10px;
+    border-radius: 99px;
+    background: rgba(41, 151, 255, 0.15);
+    color: #7cc0ff;
+    margin-bottom: 6px;
+  }
+  .dgii .where {
+    background: rgba(52, 211, 153, 0.15);
+    color: var(--green);
+  }
+  .parts ul {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--text-2);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .parts ul :global(b) {
+    color: var(--text);
+  }
+  .tip {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 176, 32, 0.1);
+    color: var(--text);
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+  .tip :global(svg) {
+    flex: none;
+    margin-top: 3px;
+    color: var(--mango);
+  }
+  .after {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 30px;
+    padding: 28px;
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, rgba(41, 151, 255, 0.14), rgba(62, 230, 210, 0.08));
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  .after .h3 {
+    margin-top: 10px;
+  }
+  .after p {
+    color: var(--text-2);
+  }
+  .after ol {
+    margin: 0;
+    padding-left: 22px;
+    display: grid;
+    gap: 10px;
+    font-size: 16px;
+  }
+  .errors {
+    margin-top: 20px;
+    display: grid;
+    gap: 8px;
+  }
+  .errors summary {
+    gap: 10px;
+    font-weight: 600;
+    font-size: 15.5px;
+  }
+  .errors summary :global(svg) {
+    flex: none;
+    color: var(--coral);
+  }
+  .errors p {
+    margin: 0;
+    padding: 0 18px 16px 46px;
+    color: var(--text-2);
+    font-size: 15px;
+  }
+  .cta {
+    margin-top: 80px;
+    text-align: center;
+  }
+  .cta p {
+    color: var(--text-2);
+    margin-top: 10px;
+  }
+  .cta .actions {
+    justify-content: center;
+  }
+  @media (max-width: 900px) {
+    .facts,
+    .before {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .after {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 600px) {
+    .cert {
+      padding-top: 110px;
+    }
+    .body {
+      padding-left: 18px;
+    }
+    .phases {
+      top: 66px;
+    }
+    summary {
+      padding: 14px;
+      gap: 12px;
+    }
+  }
+</style>
